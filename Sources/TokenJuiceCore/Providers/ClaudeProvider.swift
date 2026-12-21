@@ -161,15 +161,70 @@ public struct ClaudeProvider: QuotaProvider {
             }
         }
 
+        let planName = Self.readLocalPlanName(fromCachePath: account.credentialRef)
+
         if live.status == .live || live.status == .expired {
-            return live
+            return Self.attachingPlanName(planName, to: live)
         }
 
         // Offline/timeout fallback to local cache if present, while preserving real staleness.
         if let cached = readCacheFallback(account: account, now: now) {
-            return cached
+            return Self.attachingPlanName(planName, to: cached)
         }
-        return live
+        return Self.attachingPlanName(planName, to: live)
+    }
+
+    private static func attachingPlanName(_ planName: String?, to snap: AccountSnapshot) -> AccountSnapshot {
+        guard let planName, snap.planName == nil else { return snap }
+        return AccountSnapshot(
+            account: snap.account,
+            status: snap.status,
+            windows: snap.windows,
+            fetchedAt: snap.fetchedAt,
+            lastGoodPct: snap.lastGoodPct,
+            lastGoodAt: snap.lastGoodAt,
+            reason: snap.reason,
+            sourceDescription: snap.sourceDescription,
+            planName: planName
+        )
+    }
+
+    /// Reads non-secret subscription tier metadata from Claude Code's local `.claude.json` (`oauthAccount`).
+    public static func readLocalPlanName(fromCachePath path: String?) -> String? {
+        guard let path, let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+        return parseLocalPlanName(from: data)
+    }
+
+    public static func parseLocalPlanName(from data: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let oauth = root["oauthAccount"] as? [String: Any] else {
+            return nil
+        }
+        let candidates: [String?] = [
+            oauth["userRateLimitTier"] as? String,
+            oauth["organizationRateLimitTier"] as? String,
+            oauth["organizationType"] as? String
+        ]
+        for raw in candidates {
+            if let formatted = formatPlanTier(raw) {
+                return formatted
+            }
+        }
+        return nil
+    }
+
+    public static func formatPlanTier(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let lower = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lower.isEmpty, lower != "unknown", lower != "none" else { return nil }
+        if lower.contains("max_20x") || lower.contains("20x") { return "Max 20x" }
+        if lower.contains("max_5x") || lower.contains("5x") { return "Max 5x" }
+        if lower.contains("enterprise") { return "Enterprise" }
+        if lower.contains("team") { return "Team" }
+        if lower.contains("max") { return "Max" }
+        if lower.contains("pro") { return "Pro" }
+        if lower.contains("free") { return "Free" }
+        return nil
     }
 
     private static func runCLIUsage(

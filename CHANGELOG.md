@@ -15,5 +15,5 @@ All notable changes to Token Juice are documented here.
 - Elapsed-time pace tick on quota bars, honest severity gating (`near limit`, `hits wall`, `over pace`), rollover/staleness guards, and dynamic screen-aware popover height.
 - Standalone Sidebar Inspector Settings window with drag-to-reorder accounts, inline display names/tags, visibility toggles, rescan button, live credential/folder testing, and **Start at login** (`~/Library/LaunchAgents`).
 - Append-only SQLite time-series logger (`~/Library/Application Support/TokenJuice/history.sqlite`, WAL mode, `0600`) recording live quota readings for future trend views.
-- Codex plan pill detection (`Pro`, `Plus`, `Team`, etc.) directly from `account/rateLimits/read`.
+- Account plan pill detection for Codex (`Pro`, `Plus`, `Team`, etc. from `account/rateLimits/read`) and Claude Code (`Max 5x`, `Max 20x`, `Pro`, `Team`, `Enterprise` from local `.claude.json` `oauthAccount`).
 - Custom app icon (`AppIcon.icns`) and provider brand marks.

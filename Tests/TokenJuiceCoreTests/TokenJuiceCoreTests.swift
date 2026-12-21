@@ -264,6 +264,15 @@ struct TokenJuiceCoreTests {
         let unauthSnap = ClaudeProvider.parseStreamJSON(lines: unauthLines, account: workAcc, fetchedAt: mockNow, now: mockNow)
         #expect(unauthSnap.status == .expired)
 
+        let max5JSON = Data(#"{"oauthAccount":{"organizationType":"claude_max","organizationRateLimitTier":"default_claude_max_5x"}}"#.utf8)
+        let max20JSON = Data(#"{"oauthAccount":{"organizationType":"claude_max","organizationRateLimitTier":"default_claude_max_20x"}}"#.utf8)
+        let proJSON = Data(#"{"oauthAccount":{"organizationType":"claude_pro"}}"#.utf8)
+        #expect(ClaudeProvider.parseLocalPlanName(from: max5JSON) == "Max 5x")
+        #expect(ClaudeProvider.parseLocalPlanName(from: max20JSON) == "Max 20x")
+        #expect(ClaudeProvider.parseLocalPlanName(from: proJSON) == "Pro")
+        #expect(ClaudeProvider.formatPlanTier("claude_team") == "Team")
+        #expect(ClaudeProvider.formatPlanTier("claude_enterprise") == "Enterprise")
+
         let agyCLI = """
         {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.59676,"reset_time":"2026-12-20T17:07:44Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.86906,"reset_time":"2026-12-20T11:33:39Z"}]}]}}}
         """.data(using: .utf8)!
