@@ -158,6 +158,12 @@ struct TokenJuiceCoreTests {
         #expect(vibeSnap.windows.count == 2)
         #expect(vibeSnap.windows.map(\.displayTag) == ["VIBE", "API"])
         #expect(vibeSnap.windows.compactMap(\.formattedBudgetSummary) == ["$9.04 / $300", "$1.46 / $30"])
+
+        #expect(VibeProvider.resolvePlanName(planType: "CHAT", planName: "INDIVIDUAL") == "Pro")
+        #expect(VibeProvider.resolvePlanName(planType: "chat", planName: "TEAM") == "Team")
+        #expect(VibeProvider.resolvePlanName(planType: "chat", planName: "EDU") == "Student")
+        #expect(VibeProvider.resolvePlanName(planType: "mistral_code", planName: "E") == "Code Enterprise")
+        #expect(VibeProvider.resolvePlanName(planType: "api", planName: "PAID") == "PAYG API")
     }
 
     @Test("OpenCode Go parses nested usage.percent and flat percentUsed, omits rolling projection, and respects disabled config")

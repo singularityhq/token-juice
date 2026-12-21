@@ -5,6 +5,7 @@
 //   - Handles HTTP 401, 403 (distinguishing WAF vs subscription), and 429 rate limits distinctly.
 //   - OpenCode Go `rolling` window never computes a projection (duration undefined in API).
 
+import CryptoKit
 import Foundation
 
 public enum EphemeralHTTP {
@@ -33,13 +34,16 @@ public struct VibeProvider: QuotaProvider {
 
     private let session: URLSession
     private let env: [String: String]
+    private let homeRoot: URL
 
     public init(
         session: URLSession = EphemeralHTTP.makeSession(),
-        env: [String: String] = ProcessInfo.processInfo.environment
+        env: [String: String] = ProcessInfo.processInfo.environment,
+        homeRoot: URL = FileManager.default.homeDirectoryForCurrentUser
     ) {
         self.session = session
         self.env = env
+        self.homeRoot = homeRoot
     }
 
     public func discoverAccounts(config: AppConfig) async -> [AccountDescriptor] {
@@ -75,7 +79,11 @@ public struct VibeProvider: QuotaProvider {
         }
         switch http.statusCode {
         case 200:
-            return Self.parseBudgetResponse(data: data, account: account, fetchedAt: now, now: now)
+            var plan = Self.readCachedPlanName(forKey: key, homeRoot: homeRoot)
+            if plan == nil {
+                plan = await fetchRemotePlanName(apiKey: key)
+            }
+            return Self.parseBudgetResponse(data: data, account: account, fetchedAt: now, now: now, planName: plan)
         case 401:
             return AccountSnapshot(account: account, status: .expired, reason: "key expired")
         case 429:
@@ -85,11 +93,72 @@ public struct VibeProvider: QuotaProvider {
         }
     }
 
+    private func fetchRemotePlanName(apiKey: String) async -> String? {
+        guard let url = URL(string: "https://console.mistral.ai/api/vibe/whoami") else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 5
+        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (data, resp) = try? await session.data(for: req),
+              let http = resp as? HTTPURLResponse,
+              http.statusCode == 200,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        return Self.resolvePlanName(planType: obj["plan_type"] as? String, planName: obj["plan_name"] as? String)
+    }
+
+    public static func readCachedPlanName(forKey apiKey: String, homeRoot: URL) -> String? {
+        let cacheURL = homeRoot.appendingPathComponent(".vibe/whoami_cache.json")
+        guard let data = try? Data(contentsOf: cacheURL) else { return nil }
+        return parseWhoAmICache(data: data, forKey: apiKey)
+    }
+
+    public static func parseWhoAmICache(data: Data, forKey apiKey: String) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let digest = SHA256.hash(data: Data(apiKey.utf8))
+        let keyHash32 = digest.prefix(16).map { String(format: "%02x", $0) }.joined()
+        guard let entry = root[keyHash32] as? [String: Any],
+              let payload = entry["payload"] as? [String: Any] else {
+            return nil
+        }
+        return resolvePlanName(planType: payload["plan_type"] as? String, planName: payload["plan_name"] as? String)
+    }
+
+    /// Mirrors Mistral Vibe's official `resolve_user_plan(plan_type, plan_name)` mapping.
+    public static func resolvePlanName(planType: String?, planName: String?) -> String? {
+        guard let kind = planType?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !kind.isEmpty else { return nil }
+        let name = (planName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        switch kind {
+        case "chat":
+            switch name {
+            case "FREE": return "Free"
+            case "INDIVIDUAL": return "Pro"
+            case "EDU": return "Student"
+            case "TEAM": return "Team"
+            default: return nil
+            }
+        case "mistral_code":
+            switch name {
+            case "F": return "Free Codestral"
+            case "E": return "Code Enterprise"
+            default: return nil
+            }
+        case "api":
+            guard !name.isEmpty else { return nil }
+            return name.contains("FREE") ? "Free API" : "PAYG API"
+        default:
+            return nil
+        }
+    }
+
     public static func parseBudgetResponse(
         data: Data,
         account: AccountDescriptor,
         fetchedAt: Date,
-        now: Date
+        now: Date,
+        planName: String? = nil
     ) -> AccountSnapshot {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return AccountSnapshot(account: account, status: .unknown, reason: "invalid JSON")
@@ -141,7 +210,8 @@ public struct VibeProvider: QuotaProvider {
             fetchedAt: fetchedAt,
             lastGoodPct: windows.first?.usedPct,
             lastGoodAt: fetchedAt,
-            sourceDescription: "Mistral API"
+            sourceDescription: "Mistral API",
+            planName: planName
         )
     }
 }
