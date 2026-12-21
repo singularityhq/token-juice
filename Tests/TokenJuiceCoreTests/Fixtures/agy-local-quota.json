@@ -1,0 +1,24 @@
+{
+  "response": {
+    "response": {
+      "groups": [
+        {
+          "displayName": "Gemini Models",
+          "description": "Synthetic test fixture for Gemini quota buckets",
+          "buckets": [
+            {
+              "window": "weekly",
+              "remainingFraction": 0.64044,
+              "resetTime": "2026-12-20T17:07:44Z"
+            },
+            {
+              "window": "5h",
+              "remainingFraction": 0.9978,
+              "resetTime": "2026-12-19T14:11:09Z"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "response": {
+    "vibe_budget": {
+      "usage_percentage": 3.01,
+      "initial_budget": 300.0,
+      "currency": "USD",
+      "reset_at": "2027-01-01T00:00:00Z",
+      "windows": [
+        {
+          "name": "month",
+          "amount": 300.0,
+          "used": 9.04,
+          "usage_percentage": 3.01,
+          "resets_at": "2027-01-01T00:00:00Z"
+        }
+      ]
+    },
+    "api_budget": {
+      "usage_percentage": 4.88,
+      "initial_budget": 30.0,
+      "currency": "USD",
+      "reset_at": "2027-01-01T00:00:00Z",
+      "windows": [
+        {
+          "name": "month",
+          "amount": 30.0,
+          "used": 1.46,
+          "usage_percentage": 4.88,
+          "resets_at": "2027-01-01T00:00:00Z"
+        }
+      ]
+    }
+  }
+}

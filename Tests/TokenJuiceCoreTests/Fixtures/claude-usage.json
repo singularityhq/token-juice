@@ -1,0 +1,14 @@
+{
+  "response": {
+    "five_hour": {
+      "utilization": 15.0,
+      "utilization_precise": 14.5,
+      "resets_at": "2026-12-19T12:40:00+00:00"
+    },
+    "seven_day": {
+      "utilization": 94.0,
+      "utilization_precise": 93.6,
+      "resets_at": "2026-12-21T08:00:00+00:00"
+    }
+  }
+}
